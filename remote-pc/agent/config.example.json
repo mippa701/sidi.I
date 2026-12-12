@@ -1,0 +1,15 @@
+{
+  "host": "0.0.0.0",
+  "port": 8765,
+  "token": "REMPLACE_PAR_UN_TOKEN_ALEATOIRE_DE_32_CARACTERES_MIN",
+  "allowed_networks": ["127.0.0.1/32", "::1/128", "100.64.0.0/10", "fd7a:115c:a1e0::/48"],
+  "shutdown_delay_seconds": 5,
+  "screenshot_max_width": 1600,
+  "screenshot_quality": 60,
+  "command_timeout_seconds": 60,
+  "commands": {
+    "ipconfig":   { "label": "IP config",       "cmd": ["ipconfig"] },
+    "ollama_ps":  { "label": "Ollama : modèles", "cmd": ["ollama", "ps"] },
+    "disk_clean": { "label": "Vider la corbeille", "cmd": ["powershell", "-NoProfile", "-Command", "Clear-RecycleBin -Force"], "confirm": true }
+  }
+}

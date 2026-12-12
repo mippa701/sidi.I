@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+remote-pc/agent/config.json
+remote-pc/agent/logs/

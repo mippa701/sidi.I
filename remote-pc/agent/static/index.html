@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>RemotePC</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<link rel="apple-touch-icon" href="/icon.svg">
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --fg:#e2e8f0; --mut:#94a3b8; --acc:#38bdf8; --red:#f87171; --ok:#4ade80; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--fg);
+         padding:env(safe-area-inset-top) 12px calc(env(safe-area-inset-bottom) + 12px); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:12px 4px; }
+  h1 { font-size:1.2rem; margin:0; } h2 { font-size:.95rem; color:var(--mut); margin:18px 4px 8px; font-weight:600; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--red); display:inline-block; margin-right:6px; }
+  .dot.on { background:var(--ok); }
+  .card { background:var(--card); border-radius:14px; padding:12px; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  button { background:#334155; color:var(--fg); border:0; border-radius:12px; padding:14px 6px; font-size:.9rem; cursor:pointer; }
+  button:active { transform:scale(.97); background:#475569; }
+  button.danger { background:#7f1d1d; } button.acc { background:#0369a1; }
+  button .i { display:block; font-size:1.4rem; margin-bottom:4px; }
+  .stats { display:grid; grid-template-columns:1fr 1fr; gap:6px; font-size:.85rem; }
+  .stats div span { color:var(--mut); display:block; font-size:.75rem; }
+  input { width:100%; padding:12px; border-radius:10px; border:1px solid #334155; background:#0b1220; color:var(--fg); font-size:1rem; }
+  .row { display:flex; gap:8px; } .row input { flex:1; }
+  img#shot { width:100%; border-radius:10px; display:none; margin-top:8px; }
+  table { width:100%; border-collapse:collapse; font-size:.8rem; } td { padding:6px 4px; border-bottom:1px solid #334155; }
+  td button { padding:6px 10px; font-size:.75rem; }
+  pre { white-space:pre-wrap; word-break:break-word; font-size:.75rem; background:#0b1220; padding:8px; border-radius:8px; max-height:240px; overflow:auto; }
+  #toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:#020617; border:1px solid #334155;
+           padding:10px 16px; border-radius:10px; opacity:0; transition:opacity .2s; pointer-events:none; max-width:90vw; }
+  #toast.show { opacity:1; } .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1><span id="dot" class="dot"></span><span id="host">RemotePC</span></h1>
+  <button id="logout" style="padding:8px 12px">⚙︎</button>
+</header>
+
+<section id="login" class="card hidden">
+  <p>Colle le token affiché par l'installation sur le PC :</p>
+  <div class="row"><input id="tok" type="password" autocomplete="off" placeholder="Token"><button class="acc" id="save">OK</button></div>
+</section>
+
+<main id="app" class="hidden">
+  <div class="card stats" id="stats"></div>
+
+  <h2>Session</h2>
+  <div class="grid">
+    <button data-a="lock"><span class="i">🔒</span>Verrouiller</button>
+    <button data-a="monitor_off"><span class="i">🖥️</span>Écran off</button>
+    <button data-a="sleep" data-c="Mettre en veille ?"><span class="i">🌙</span>Veille</button>
+    <button data-a="restart" data-c="Redémarrer le PC ?" class="danger"><span class="i">🔄</span>Redémarrer</button>
+    <button data-a="shutdown" data-c="Éteindre le PC ?" class="danger"><span class="i">⏻</span>Éteindre</button>
+    <button data-a="cancel_shutdown"><span class="i">✋</span>Annuler arrêt</button>
+    <button data-a="hibernate" data-c="Hiberner ?"><span class="i">🧊</span>Hiberner</button>
+    <button data-a="logoff" data-c="Fermer la session ?"><span class="i">🚪</span>Déconnexion</button>
+    <button id="shotBtn" class="acc"><span class="i">📸</span>Capture</button>
+  </div>
+  <img id="shot" alt="capture">
+
+  <h2>Média & volume</h2>
+  <div class="grid">
+    <button data-a="vol_down"><span class="i">🔉</span>Vol −</button>
+    <button data-a="mute"><span class="i">🔇</span>Muet</button>
+    <button data-a="vol_up"><span class="i">🔊</span>Vol +</button>
+    <button data-a="prev"><span class="i">⏮</span>Préc.</button>
+    <button data-a="play_pause"><span class="i">⏯</span>Lecture</button>
+    <button data-a="next"><span class="i">⏭</span>Suiv.</button>
+  </div>
+
+  <h2>Ouvrir une URL sur le PC</h2>
+  <div class="row"><input id="url" type="url" placeholder="https://…"><button class="acc" id="openBtn">Ouvrir</button></div>
+
+  <h2 id="cmdTitle" class="hidden">Commandes perso</h2>
+  <div class="grid" id="cmds"></div>
+  <pre id="cmdOut" class="hidden"></pre>
+
+  <h2>Processus <button id="procBtn" style="padding:4px 10px;font-size:.75rem">Charger</button></h2>
+  <div class="card"><input id="filter" placeholder="Filtrer…" class="hidden"><table id="procs"></table></div>
+</main>
+
+<div id="toast"></div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const KEY = "remotepc_token";
+  // Appairage via fragment #token=… (non envoyé au serveur, effacé aussitôt)
+  const m = location.hash.match(/token=([^&]+)/);
+  if (m) { localStorage.setItem(KEY, decodeURIComponent(m[1])); history.replaceState(null, "", location.pathname); }
+
+  const toast = (t, ms = 2500) => { const e = $("#toast"); e.textContent = t; e.classList.add("show");
+    clearTimeout(e._t); e._t = setTimeout(() => e.classList.remove("show"), ms); };
+
+  async function api(path, body, raw) {
+    const opt = { headers: { Authorization: "Bearer " + (localStorage.getItem(KEY) || "") } };
+    if (body !== undefined) { opt.method = "POST"; opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+    const r = await fetch(path, opt);
+    if (r.status === 401) { showLogin(); throw new Error("Token invalide"); }
+    if (raw && r.ok) return r;
+    const j = await r.json().catch(() => ({ ok: false, error: "HTTP " + r.status }));
+    if (!r.ok || !j.ok) throw new Error(j.error || "HTTP " + r.status);
+    return j;
+  }
+
+  const fmtB = b => b == null ? "—" : (b / 2 ** 30).toFixed(1) + " Go";
+  const fmtUp = s => { if (s == null) return "—"; const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), mn = Math.floor(s % 3600 / 60);
+    return (d ? d + "j " : "") + h + "h " + mn + "m"; };
+
+  async function refresh() {
+    try {
+      const s = await api("/api/status");
+      $("#dot").classList.add("on"); $("#host").textContent = s.hostname;
+      const cells = [["Système", s.os], ["En marche", fmtUp(s.uptime_seconds)],
+        ["RAM libre", s.memory ? `${fmtB(s.memory.free)} / ${fmtB(s.memory.total)}` : "—"],
+        ["Disque libre", s.disk ? `${fmtB(s.disk.free)} / ${fmtB(s.disk.total)}` : "—"]];
+      if (s.battery) cells.push(["Batterie", s.battery.percent + "%" + (s.battery.plugged ? " ⚡" : "")]);
+      $("#stats").innerHTML = "";
+      for (const [k, v] of cells) { const d = document.createElement("div"); d.innerHTML = `<span></span>`;
+        d.firstChild.textContent = k; d.append(v); $("#stats").append(d); }
+    } catch (e) { $("#dot").classList.remove("on"); }
+  }
+
+  async function loadCmds() {
+    try {
+      const { commands } = await api("/api/commands");
+      $("#cmds").innerHTML = ""; $("#cmdTitle").classList.toggle("hidden", !commands.length);
+      for (const c of commands) {
+        const b = document.createElement("button"); b.textContent = c.label;
+        b.onclick = async () => {
+          if (c.confirm && !confirm(`Exécuter « ${c.label} » ?`)) return;
+          toast("Exécution…");
+          try { const r = await api("/api/commands/run", { name: c.name });
+            $("#cmdOut").classList.remove("hidden");
+            $("#cmdOut").textContent = `[code ${r.returncode}]\n${r.stdout}${r.stderr ? "\n--- stderr ---\n" + r.stderr : ""}`;
+            toast("Terminé"); } catch (e) { toast("❌ " + e.message); }
+        };
+        $("#cmds").append(b);
+      }
+    } catch (e) {}
+  }
+
+  let procs = [];
+  function renderProcs() {
+    const f = $("#filter").value.toLowerCase(), t = $("#procs"); t.innerHTML = "";
+    for (const p of procs.filter(p => p.name.toLowerCase().includes(f)).slice(0, 150)) {
+      const tr = t.insertRow();
+      tr.insertCell().textContent = p.name; tr.insertCell().textContent = p.pid;
+      tr.insertCell().textContent = Math.round(p.memory_kb / 1024) + " Mo";
+      const b = document.createElement("button"); b.textContent = "Tuer"; b.className = "danger";
+      b.onclick = async () => { if (!confirm(`Tuer ${p.name} (${p.pid}) ?`)) return;
+        try { await api("/api/processes/kill", { pid: p.pid }); toast("Processus tué"); loadProcs(); } catch (e) { toast("❌ " + e.message); } };
+      tr.insertCell().append(b);
+    }
+  }
+  async function loadProcs() {
+    try { procs = (await api("/api/processes")).processes; $("#filter").classList.remove("hidden"); renderProcs(); }
+    catch (e) { toast("❌ " + e.message); }
+  }
+
+  document.querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {
+    if (b.dataset.c && !confirm(b.dataset.c)) return;
+    try { await api("/api/action", { action: b.dataset.a }); toast("✅ " + b.textContent.trim()); }
+    catch (e) { toast("❌ " + e.message); }
+  });
+  $("#shotBtn").onclick = async () => {
+    toast("Capture…");
+    try { const r = await api("/api/screenshot", undefined, true); const img = $("#shot");
+      if (img.src) URL.revokeObjectURL(img.src);
+      img.src = URL.createObjectURL(await r.blob()); img.style.display = "block"; toast("✅ Capture reçue"); }
+    catch (e) { toast("❌ " + e.message); }
+  };
+  $("#shot").onclick = () => window.open($("#shot").src);
+  $("#openBtn").onclick = async () => {
+    try { await api("/api/open", { url: $("#url").value.trim() }); toast("✅ Ouvert sur le PC"); } catch (e) { toast("❌ " + e.message); }
+  };
+  $("#procBtn").onclick = loadProcs; $("#filter").oninput = renderProcs;
+
+  function showLogin() { $("#login").classList.remove("hidden"); $("#app").classList.add("hidden"); }
+  function showApp() { $("#login").classList.add("hidden"); $("#app").classList.remove("hidden"); refresh(); loadCmds(); }
+  $("#save").onclick = () => { localStorage.setItem(KEY, $("#tok").value.trim()); showApp(); };
+  $("#logout").onclick = () => { if (confirm("Changer de token ?")) { localStorage.removeItem(KEY); showLogin(); } };
+
+  localStorage.getItem(KEY) ? showApp() : showLogin();
+  setInterval(() => { if (!document.hidden && localStorage.getItem(KEY)) refresh(); }, 15000);
+  if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("/sw.js").catch(() => {});
+})();
+</script>
+</body>
+</html>
