@@ -107,6 +107,7 @@ HTTPS (facultatif) : dans la console Tailscale, active *HTTPS Certificates*, pui
 | La PWA ne charge pas | Tailscale actif sur le téléphone ? Teste `http://100.x.y.z:8765/api/ping` |
 | « Adresse source non autorisée » | tu n'es pas passé par Tailscale (IP locale du Wi-Fi utilisée) |
 | L'agent ne répond pas | `Get-ScheduledTask "RemotePC Agent"`, puis consulte `C:\RemotePC\logs\agent.log` |
+| Batterie neuve qui ne charge pas | `powershell -ExecutionPolicy Bypass -File .\windows\diag-batterie.ps1` (administrateur, chargeur branché) : verdict logiciel/matériel, rapports dans `Bureau\DiagBatterie`. Option `-ResetBatteryDevices` |
 | PC injoignable la nuit | relance avec `-KeepAwake`. Pour réveiller un PC éteint : Wake-on-LAN (BIOS) et un autre appareil allumé du même LAN dans le tailnet |
 | Verrouiller ou capturer échoue | l'agent tourne dans ta session : il faut être connecté une fois après le démarrage. Pour un démarrage sans ouverture de session, active la connexion automatique (`netplwiz`) |
 
